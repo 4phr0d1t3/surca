@@ -230,6 +230,24 @@ fn plan_travel_and_look_back() {
 }
 
 #[test]
+fn preferences_stay_when_the_moment_changes() {
+    let folder = Folder::new("preferences");
+    let j = folder.open();
+    j.set_locked(true).unwrap();
+    j.set_accent_rgb(10, 20, 30).unwrap();
+    // Traveling without a trip: one made for today is suggested.
+    j.set_moment(Moment::Traveling, None).unwrap();
+    let trip = j.add_trip("Hoy".to_owned(), march(1), march(1)).unwrap();
+    assert_eq!(j.trip_to_start(march(1)).unwrap(), Some(trip));
+    let j = folder.open();
+    assert!(j.locked());
+    assert_eq!((j.accent(), j.accent_rgb()), (255, vec![10, 20, 30]));
+    j.set_accent(3).unwrap();
+    assert_eq!(j.accent(), 3);
+    assert_eq!(j.status().moment, Moment::Traveling);
+}
+
+#[test]
 fn dates_of_a_trip() {
     let folder = Folder::new("dates");
     let j = folder.open();

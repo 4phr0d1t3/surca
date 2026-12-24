@@ -4,12 +4,13 @@ An iPhone app to plan each day of a trip, record it and relive it later: places,
 
 *Surcar* is Spanish for traveling across the sea or the sky. It comes from *surco*, the mark left behind.
 
-In development: the data and the logic are done; the app is next.
+In development: the data and the logic are done, and the app is taking shape.
 
 ## How it is built
 
 - **Rust** for the data and the logic: `core/` stores everything in small binary files, with no runtime dependencies; `ffi/` is what the app sees.
-- **SwiftUI**, **MapKit** and **PhotoKit** for the app (coming in `ios/`).
+- **SwiftUI**, **MapKit** and **PhotoKit** for the app (`ios/`).
+- **GitHub Actions** builds it on macOS, only by hand (`.github/workflows/ios.yml`).
 - **[UniFFI](https://github.com/mozilla/uniffi-rs)** generates the Swift side of the Rust code.
 
 ## Commands

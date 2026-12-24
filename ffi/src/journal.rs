@@ -26,7 +26,7 @@ pub(crate) struct State {
     pub(crate) days: Table<DayNote>,
     pub(crate) stops: Table<Stop>,
     pub(crate) photos: Table<Photo>,
-    settings: Settings,
+    pub(crate) settings: Settings,
     /// The last track asked for, and its trip.
     track: Option<(u32, Table<Fix>)>,
 }
@@ -69,6 +69,7 @@ impl Journal {
             mode: moment.into(),
             trip,
             recording: old.recording && moment == Moment::Traveling && trip == old.trip,
+            ..old
         })?;
         Ok(())
     }
@@ -92,14 +93,15 @@ impl Journal {
     }
 
     /// The trip to suggest starting: one that goes on `today`, if the user
-    /// is not traveling. The one that started last, if there are many.
+    /// is not in one already. The one that started last, if there are many.
     ///
     /// # Errors
     /// `InvalidDates`.
     pub fn trip_to_start(&self, today: Day) -> Result<Option<u32>> {
         let today = day_number(today)?;
         let s = self.lock();
-        if Moment::from(s.settings.get().mode) == Moment::Traveling {
+        let now = s.settings.get();
+        if Moment::from(now.mode) == Moment::Traveling && now.trip.is_some() {
             return Ok(None);
         }
         Ok(s.trips

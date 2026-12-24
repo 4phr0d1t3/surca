@@ -9,6 +9,7 @@ mod error;
 mod journal;
 mod model;
 mod photos;
+mod preferences;
 mod stops;
 mod track;
 

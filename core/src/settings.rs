@@ -2,9 +2,11 @@
 //!
 //! | bytes  | field     | type                                          |
 //! |--------|-----------|-----------------------------------------------|
-//! | 0      | flags     | u8: 1 used, 2 the GPS is recording            |
+//! | 0      | flags     | u8: 1 used, 2 the GPS is recording, 4 locked  |
 //! | 1      | mode      | u8: 0 planning, 1 traveling, 2 between trips  |
+//! | 2      | accent    | u8: 0 the system's, n the list's n - 1, 255 the user's own |
 //! | 4..8   | trip      | u32: 1 + the index of its trip, 0 none        |
+//! | 8..11  | own color | red, green, blue                              |
 //! | rest   | reserved  | zero                                          |
 
 use std::io;
@@ -14,6 +16,9 @@ use crate::store::invalid;
 use crate::table::{Slot, Table, USED, field, pack_index, put, unpack_index};
 
 const RECORDING: u8 = 2;
+const LOCKED: u8 = 4;
+/// The accent that means the user's own color.
+pub const OWN_ACCENT: u8 = 255;
 
 /// The user's moment, which decides the main screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -30,6 +35,10 @@ pub struct Values {
     /// The trip being planned or traveled.
     pub trip: Option<u32>,
     pub recording: bool,
+    /// Asks for Face ID, Touch ID or the passcode when the app opens.
+    pub locked: bool,
+    pub accent: u8,
+    pub own_color: [u8; 3],
 }
 
 impl Slot for Values {
@@ -38,9 +47,17 @@ impl Slot for Values {
 
     fn to_bytes(&self) -> [u8; 32] {
         let mut b = [0; 32];
-        b[0] = USED | if self.recording { RECORDING } else { 0 };
+        b[0] = USED;
+        if self.recording {
+            b[0] |= RECORDING;
+        }
+        if self.locked {
+            b[0] |= LOCKED;
+        }
         b[1] = self.mode as u8;
+        b[2] = self.accent;
         put(&mut b, 4, pack_index(self.trip).to_le_bytes());
+        put(&mut b, 8, self.own_color);
         b
     }
 
@@ -54,6 +71,9 @@ impl Slot for Values {
             },
             trip: unpack_index(u32::from_le_bytes(field(b, 4))),
             recording: b[0] & RECORDING != 0,
+            locked: b[0] & LOCKED != 0,
+            accent: b[2],
+            own_color: field(b, 8),
         })
     }
 }
@@ -98,6 +118,9 @@ mod tests {
                 mode,
                 trip: Some(0),
                 recording: mode == Mode::Traveling,
+                locked: mode == Mode::Between,
+                accent: 7,
+                own_color: [1, 2, 3],
             };
             s.set(values).unwrap();
             assert_eq!(Settings::open(&path).unwrap().get(), values);

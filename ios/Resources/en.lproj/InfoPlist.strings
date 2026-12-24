@@ -1,0 +1,8 @@
+/* Name under the icon. Its presence also declares the language to Xcode. */
+"CFBundleDisplayName" = "Surca";
+
+/* The GPS. */
+"NSLocationWhenInUseUsageDescription" = "Surca records your route while you have the GPS on, to show it on your trip's map. It never leaves your iPhone.";
+
+/* The lock in Settings. */
+"NSFaceIDUsageDescription" = "Surca uses Face ID to keep your trips private.";
