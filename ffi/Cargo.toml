@@ -1,0 +1,23 @@
+[package]
+name = "surca-ffi"
+description = "The Rust side of the iPhone app: the core plus the logic the screens need, exposed to Swift with UniFFI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "surca_ffi"
+# staticlib: linked into the iPhone app. lib: for tests.
+crate-type = ["staticlib", "lib"]
+
+[[bin]]
+# Writes the Swift bindings.
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+
+[dependencies]
+surca-core = { path = "../core" }
+# Calendar days. No clock: Swift says what today is.
+chrono = { version = "0.4", default-features = false }
+uniffi = { version = "0.33", features = ["cli"] }

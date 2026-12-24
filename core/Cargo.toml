@@ -1,0 +1,14 @@
+[package]
+name = "surca-core"
+description = "Trips, stops, notes, linked photos and GPS tracks, and their local storage. No UI, no runtime dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+criterion = "0.7"
+
+[[bench]]
+name = "track"
+harness = false

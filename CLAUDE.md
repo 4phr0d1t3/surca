@@ -11,13 +11,17 @@ App de viajes para iPhone: planear la ruta de cada día, registrar lo vivido (lu
 - Sin emojis en las respuestas.
 - No repetir un mensaje o una propuesta ya dicha, aunque un hook lo pida, ni preguntar lo que ya contestó.
 - Cuando pide varios cambios: numerarlos, repetirlos para que los confirme y luego hacerlos.
-- No hacer commit ni push por cada cambio: juntarlos y desplegar solo cuando diga "despliega". Desplegar es hacer push a la rama `S`, la principal, y correr el workflow con "upload".
+- Al terminar cada fase, actualizar este archivo (Estado, Estructura, Decisiones y Plan): una sesión nueva debe poder continuar solo con leerlo.
+- No hacer commit ni push por cada cambio: juntarlos y desplegar **solo cuando diga "despliega"**. Desplegar es hacer push a la rama `S`, la principal, y correr el workflow con "upload". El workflow debe correr solo a mano, como el de Sentei, nunca con cada push. Mientras no exista (se hace en la fase 2), desplegar es solo el push.
 - Cada corrida del workflow gasta minutos de macOS, que son limitados: revisar antes todo lo que la haría fallar, y si `MARKETING_VERSION` ya está aprobada o publicada, subirla primero (1.x.1 para arreglos, 1.x+1.0 para funciones nuevas).
 - Solo prueba en el iPhone Duo: cuidar también el diseño del iPhone normal, vertical y horizontal.
 
 ## Estado
 
-- Solo el plan: todavía no hay código.
+- Fase 1 lista: los datos en Rust (`core/` y `ffi/`), con pruebas, `clippy` y benchmarks. Todavía no hay app ni workflow.
+- **Sigue la fase 2** (ver el plan). La base se copia de Sentei y Tally: `ios/project.yml`, `build-rust.sh`, `ios.yml`, `Root` con el riel del Duo, `LockView` y `TipsView`.
+- El código Swift se genera bien con UniFFI, pero no se ha compilado en Xcode.
+- Por ajustar con fotos reales: los 300 m y las 2 horas de las fotos sugeridas (`ffi/src/photos.rs`).
 - Falta registrar el Bundle ID y reservar el nombre en App Store Connect.
 
 ## Nombre
@@ -57,10 +61,22 @@ Viaje (nombre, fechas)
 ## Stack
 
 - **Rust** para los datos y la lógica (`core/` y `ffi/`); **SwiftUI** para la interfaz; **MapKit** para mapas, búsquedas y rutas; **Core Location** para el GPS; **PhotoKit** para las fotos; **UniFFI** como puente.
-- **Almacenamiento**: el de Tally, archivos binarios de slots de 32 bytes, sin dependencias. Las notas y los identificadores de iCloud son texto de largo variable y van aparte (formato por definir en la fase 1).
+- **Almacenamiento**: el de Tally, archivos binarios de slots de 32 bytes, sin dependencias. Todos los textos (nombres, notas, identificadores de fotos) van en un solo archivo de largo variable, `texts.sur`.
 - **Compilar para iOS**: GitHub Actions con la imagen `xcode-27`, solo a mano, como Sentei.
 - Bundle ID `io.github.4phr0d1t3.surca`, Team `3F58P9B34B`.
 - **Idiomas**: los 9 de Tally. Cada texto nuevo se agrega en todos.
+
+## Estructura
+
+- `core/`: datos y almacenamiento. Sin UI y sin dependencias en tiempo de ejecución. Cada módulo documenta sus bytes.
+  - `store.rs`: archivo de slots de 32 bytes con header, el de Tally. `table.rs`: `Table<T>` encima de él, igual para todos: el índice de un valor nunca cambia ni se reutiliza, y borrar llena su slot de ceros.
+  - `texts.rs` (`texts.sur`, `SURX`): guardar un texto lo agrega al final con su id y una suma de verificación, y cuenta el último de cada id. Un corte a media escritura solo pierde la versión nueva. Al abrir, si las versiones viejas pesan más que lo que se usa (y más de 64 KB), se reescribe sin ellas.
+  - `trip.rs` (`trips.sur`, `SURT`), `day.rs` (la nota de un día; `days.sur`, `SURD`), `stop.rs` (puntos; `stops.sur`, `SURS`; el transporte es cómo se llega desde el anterior), `photo.rs` (`photos.sur`, `SURP`), `track.rs` (recorrido; un `track-<viaje>.sur` por viaje, `SURG`), `settings.rs` (momento, viaje y si el GPS está encendido; `settings.sur`, `SURC`).
+  - `place.rs`: coordenadas y metros entre dos lugares.
+- `ffi/`: lo que ve Swift: `Journal`. No tiene reloj: Swift dice qué día es hoy.
+  - `journal.rs`: viajes, calendario, nota del día y momento. `edit_trip` deja cada cosa en su día y no permite dejar fuera un día con algo; `move_trip` mueve el viaje completo, solo si aún no pasó nada en él (visitas, fotos o recorrido).
+  - `stops.rs`: puntos. `photos.rs`: enlazar y sugerir (del día; del punto a menos de 300 m o, sin ubicación, del último al que se llegó hace 2 horas o menos; la zona horaria sale del recorrido, porque PhotoKit no la da). `track.rs`: el recorrido de un día, una línea por grabación, y sus metros.
+  - `tests/session.rs`: un viaje completo con el API que ve Swift.
 
 ## Reglas
 
@@ -70,9 +86,18 @@ Viaje (nombre, fechas)
 - **Diseño**: componentes nativos, colores del sistema, modo oscuro y Duo, como Tally. Guardar en verde, eliminar en rojo con confirmación; el color de la app es solo para elegir y navegar.
 - **Calidad**: `cargo fmt` y `cargo clippy --all-targets -- -W clippy::pedantic` sin warnings. Antes de entregar, `cargo build --release` y `cargo test`.
 
+## Comandos
+
+```
+cargo test
+cargo clippy --all-targets -- -W clippy::pedantic
+cargo build --release
+cargo bench -p surca-core
+```
+
 ## Plan de la 1.0
 
-1. Datos: `core/` (viajes, días, puntos, tramos, notas, fotos enlazadas, recorrido) y `ffi/`, con pruebas de un viaje completo.
+1. ✅ Datos: `core/` (viajes, días, puntos, tramos, notas, fotos enlazadas, recorrido) y `ffi/`, con pruebas de un viaje completo.
 2. Base de la app: proyecto, workflow, 9 idiomas, Duo y iPhone normal, y los tres estados. Al terminar, una prueba chica del GPS en el iPhone: que siga con la pantalla bloqueada y cuánta pila gasta.
 3. Planear: crear viaje, calendario de días, buscar y poner puntos, reordenarlos, rutas con tiempo y distancia.
 4. Registrar: visitado, transporte, notas, fotos (enlazar y sugerir) y GPS.
