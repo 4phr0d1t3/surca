@@ -13,16 +13,17 @@ App de viajes para iPhone: planear la ruta de cada día, registrar lo vivido (lu
 - Cuando pide varios cambios: numerarlos, repetirlos para que los confirme y luego hacerlos.
 - Al terminar cada fase, actualizar este archivo (Estado, Estructura, Decisiones y Plan): una sesión nueva debe poder continuar solo con leerlo.
 - No hacer commit ni push por cada cambio: juntarlos y desplegar **solo cuando diga "despliega"**. Desplegar es hacer push a la rama `S`, la principal, y correr el workflow con "upload". El workflow debe correr solo a mano, como el de Sentei, nunca con cada push.
+- **Una sola corrida por despliegue, directo con "upload"** (error del 24 de diciembre de 2026: se corrió antes una sin "upload" solo para ver si compilaba, tardó 7 minutos y la buena se quedó en cola esperando Mac). Si no compila, falla igual sin subir nada, y se corrige con ese error. Nunca correr el workflow para "revisar", ni relanzar o cancelar una corrida en cola, sin que el usuario lo pida.
 - Cada corrida del workflow gasta minutos de macOS, que son limitados: revisar antes todo lo que la haría fallar, y si `MARKETING_VERSION` ya está aprobada o publicada, subirla primero (1.x.1 para arreglos, 1.x+1.0 para funciones nuevas).
 - Solo prueba en el iPhone Duo: cuidar también el diseño del iPhone normal, vertical y horizontal.
 
 ## Estado
 
 - Fase 1 (datos en Rust): lista, con pruebas, `clippy` y benchmarks.
-- Fase 2 (base de la app): escrita, **pero sin compilar en Xcode ni abrir en un iPhone**: aquí solo se revisó la sintaxis. Falta correr el workflow sin "upload", corregir lo que salga, y luego subirla a TestFlight para la prueba del GPS (que siga con la pantalla bloqueada y cuánta pila gasta).
+- Fase 2 (base de la app): compila en Xcode 27 sin errores. Falta abrirla en un iPhone y la prueba del GPS (que siga con la pantalla bloqueada y cuánta pila gasta).
 - Ya están el Bundle ID, el perfil "Surca App Store" y la app en App Store Connect. Los secretos del repo son los mismos 4 de Sentei, con el perfil de Surca.
 - El repo es público: en uno privado los minutos de macOS cuentan 10 veces.
-- El ícono (`ios/icon/surca.svg`) es provisional: una S como ruta, del punto de salida al de llegada. El `icon.json` está escrito a mano, como en Sentei; `AppIcon-1024.png` se exporta del SVG, en RGB sin transparencia.
+- El ícono (`ios/icon/surca.svg`): una página de álbum, con estampillas de esquina curva en cuadrícula inclinada sobre azul marino; lo eligió el usuario. Capas de `AppIcon.icon`, de arriba abajo: `sun` (sol y vela), `art` (dibujos) y `sky` (cielos), planas, y `frames` (marcos), la única de cristal. En teñido el sol va en blanco y el cielo más oscuro, o no se distinguen. Los SVG llevan solo trazos ya girados y recortados, sin `clipPath` ni `transform`. El `icon.json` está escrito a mano, como en Sentei; `AppIcon-1024.png` se exporta del SVG, en RGB sin transparencia. Falta verlo en el iPhone en sus cuatro modos.
 - Las traducciones nuevas no las ha revisado un nativo.
 - Por ajustar con uso real: los 300 m y las 2 horas de las fotos sugeridas (`ffi/src/photos.rs`), y los 10 m entre puntos, los 100 m de error y los 60 s entre escrituras del GPS (`Recorder.swift`).
 
@@ -108,7 +109,7 @@ cargo bench -p surca-core
 ## Plan de la 1.0
 
 1. ✅ Datos: `core/` (viajes, días, puntos, tramos, notas, fotos enlazadas, recorrido) y `ffi/`, con pruebas de un viaje completo.
-2. (Escrita, falta compilar y probar) Base de la app: proyecto, workflow, 9 idiomas, Duo y iPhone normal, los tres estados, agregar y editar viajes, y el GPS. Al terminar, una prueba chica del GPS en el iPhone: que siga con la pantalla bloqueada y cuánta pila gasta.
+2. (Falta probarla en el iPhone) Base de la app: proyecto, workflow, 9 idiomas, Duo y iPhone normal, los tres estados, agregar y editar viajes, y el GPS. Al terminar, una prueba chica del GPS en el iPhone: que siga con la pantalla bloqueada y cuánta pila gasta.
 3. Planear: calendario de días, buscar y poner puntos, reordenarlos, rutas con tiempo y distancia.
 4. Registrar: visitado, transporte, notas, fotos (enlazar y sugerir) y GPS.
 5. Revivir: el viaje día por día, con plan, recorrido, fotos y notas; "hace un año".
