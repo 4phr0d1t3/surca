@@ -17,8 +17,7 @@ struct SettingsView: View {
     }()
 
     var body: some View {
-        @Bindable var nav = nav
-        NavigationStack(path: $nav.settingsPath) {
+        NavigationStack(path: nav.path(.settings)) {
             Form {
                 Section("Appearance") {
                     NavigationLink(value: Page.appColor) {
@@ -32,6 +31,9 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink(value: Page.data) {
+                        SettingsLabel("Backup", symbol: "externaldrive")
+                    }
                     Toggle(
                         isOn: Binding(
                             get: { store.locked },
@@ -68,11 +70,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            .navigationDestination(for: Page.self) { page in
-                switch page {
-                case .appColor: AccentPage()
-                }
-            }
+            .pages()
         }
     }
 }
@@ -102,7 +100,6 @@ private struct SettingsLabel: View {
 /// color picker (grid, spectrum, sliders, hex).
 struct AccentPage: View {
     @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
 
     var body: some View {
         Form {
@@ -117,7 +114,6 @@ struct AccentPage: View {
             }
         }
         .navigationTitle("App color")
-        .navigationBarBackButtonHidden(nav.rail)
     }
 }
 

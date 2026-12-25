@@ -38,6 +38,18 @@ impl Journal {
         })?)
     }
 
+    /// Every stop of a trip, by day and in the order of each one.
+    ///
+    /// # Errors
+    /// `NotFound`.
+    pub fn trip_stops(&self, trip: u32) -> Result<Vec<StopInfo>> {
+        let s = self.lock();
+        s.trip(trip)?;
+        let mut list: Vec<_> = of(&s.stops, |v| v.trip, trip).collect();
+        list.sort_unstable_by_key(|(i, v)| (v.day, v.order, *i));
+        Ok(list.iter().map(|(i, v)| s.stop_info(*i, v)).collect())
+    }
+
     /// # Errors
     /// `EmptyName`, `InvalidPlace`, `NotFound`, or I/O failures.
     pub fn edit_stop(&self, stop: u32, input: StopInput) -> Result<()> {

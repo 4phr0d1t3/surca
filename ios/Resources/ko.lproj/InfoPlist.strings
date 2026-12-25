@@ -2,7 +2,10 @@
 "CFBundleDisplayName" = "Surca";
 
 /* The GPS. */
-"NSLocationWhenInUseUsageDescription" = "Surca는 GPS가 켜져 있는 동안 경로를 기록하여 여행 지도에 표시합니다. 기록은 iPhone을 벗어나지 않습니다.";
+"NSLocationWhenInUseUsageDescription" = "GPS를 켜 둔 동안 경로를 기록하고 현재 있는 장소를 표시하기 위해 위치를 사용합니다.";
 
 /* The lock in Settings. */
 "NSFaceIDUsageDescription" = "Surca는 여행을 비공개로 유지하기 위해 Face ID를 사용합니다.";
+
+/* The photo library. */
+"NSPhotoLibraryUsageDescription" = "여행 날짜별로 사진을 표시합니다. 사진은 연결만 하며 복사하거나 전송하지 않습니다.";

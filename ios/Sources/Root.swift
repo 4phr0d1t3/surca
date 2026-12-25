@@ -23,15 +23,31 @@ enum Tab: Hashable, CaseIterable {
     }
 }
 
-/// Pages pushed inside Settings.
+/// Pages pushed inside a tab.
 enum Page: Hashable {
+    case trip(UInt32)
+    case day(UInt32, Day)
+    /// The trip again, day by day.
+    case relive(UInt32, Day?)
     case appColor
+    case data
 }
 
 /// What opens as a sheet.
 enum Sheet: Identifiable, Hashable {
     case newTrip
     case editTrip(TripInfo)
+    /// Looks for a place, for that day of a trip.
+    case newStop(TripInfo, Day)
+    /// One touched on the map.
+    case newStopAt(TripInfo, Day, Coordinate)
+    /// The one where the user is now: already visited.
+    case here(TripInfo, Day, Coordinate)
+    case editStop(TripInfo, StopInfo)
+    /// The photos of the library that may be of that day.
+    case suggestions(TripInfo, Day)
+    /// The photos of a day, from that one on.
+    case photos(TripInfo, Day, UInt32)
     /// The tip jar.
     case tips
 
@@ -44,7 +60,9 @@ final class Nav {
     var tab: Tab = .now
     /// Bumped when a tab is left: it is built again, so it opens at the top.
     var builds: [Tab: Int] = [:]
-    var settingsPath: [Page] = []
+    private var paths: [Tab: [Page]] = [:]
+    /// The day on screen in a day's page: its arrows change it.
+    var shownDay: Day?
     var sheet: Sheet?
     /// iPhone Duo: the system's bars stand on the right, and ours join them
     /// in that column.
@@ -56,11 +74,31 @@ final class Nav {
     var reserved: CGFloat = 0
     var railOnLeft: Bool { reserved > 0 }
 
-    var canGoBack: Bool { tab == .settings && !settingsPath.isEmpty }
+    /// What is on top in the current tab, over its first page.
+    var page: Page? { paths[tab]?.last }
+    var canGoBack: Bool { page != nil }
+
+    func path(_ tab: Tab) -> Binding<[Page]> {
+        // Read here, so the screen that asks is drawn again when it changes.
+        let now = paths[tab] ?? []
+        return Binding(
+            get: { self.paths[tab] ?? now },
+            set: { self.paths[tab] = $0 })
+    }
+
+    func open(_ page: Page) { paths[tab, default: []].append(page) }
 
     func back() {
         guard canGoBack else { return }
-        settingsPath.removeLast()
+        paths[tab]?.removeLast()
+    }
+
+    func close(_ tab: Tab) { paths[tab] = [] }
+
+    /// Closes every page: a trip was deleted, or all of them replaced.
+    func closeTrips() {
+        close(.now)
+        close(.trips)
     }
 }
 
@@ -123,7 +161,7 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(500))
                 if nav.tab != left {
                     nav.builds[left, default: 0] += 1
-                    if left == .settings { nav.settingsPath = [] }
+                    nav.close(left)
                 }
             }
         }
@@ -229,30 +267,50 @@ struct TabPage: View {
 /// the system's indicators, and the tabs at the bottom. Sizes match the
 /// system's own buttons in that column.
 struct Rail: View {
+    @Environment(Store.self) private var store
     @Environment(Nav.self) private var nav
     /// Where the first button starts, from the top of the screen.
     let top: CGFloat
 
     var body: some View {
         VStack(spacing: 12) {
-            if nav.tab == .settings && nav.settingsPath.isEmpty {
+            if nav.tab == .settings && nav.page == nil {
                 RoundButton(systemImage: "heart.fill", label: "Support Surca", tint: Look.pink) { nav.sheet = .tips }
             }
             if nav.canGoBack {
                 RoundButton(systemImage: "chevron.left", label: "Back") { nav.back() }
             }
-            if nav.tab != .settings {
-                RoundButton(systemImage: "plus", label: "New trip") { nav.sheet = .newTrip }
-            }
+            page
             Spacer(minLength: 0)
             RailTabs()
         }
         // From the screen's edges.
         .padding(.top, top)
         .padding(.bottom, 38)
-        .animation(.default, value: nav.canGoBack)
+        .animation(.default, value: nav.page)
         // The page's own buttons, as it changes.
         .animation(.default, value: nav.tab)
+    }
+
+    /// What the page on screen adds or changes.
+    @ViewBuilder
+    private var page: some View {
+        switch nav.page {
+        case .trip(let index):
+            if let trip = store.trip(index) {
+                RoundButton(systemImage: "pencil", label: "Edit trip") { nav.sheet = .editTrip(trip) }
+            }
+        case .day(let index, let day):
+            if let trip = store.trip(index) {
+                RoundButton(systemImage: "plus", label: "Add a place") {
+                    nav.sheet = .newStop(trip, nav.shownDay ?? day)
+                }
+            }
+        case nil where nav.tab != .settings:
+            RoundButton(systemImage: "plus", label: "New trip") { nav.sheet = .newTrip }
+        default:
+            EmptyView()
+        }
     }
 }
 
@@ -428,6 +486,33 @@ extension View {
     }
 }
 
+/// A page pushed over a tab's first one.
+struct PageView: View {
+    @Environment(Nav.self) private var nav
+    let page: Page
+
+    var body: some View {
+        Group {
+            switch page {
+            case .trip(let trip): TripPage(index: trip)
+            case .day(let trip, let day): DayPageView(index: trip, first: day)
+            case .relive(let trip, let day): ReliveView(index: trip, first: day)
+            case .appColor: AccentPage()
+            case .data: DataPage()
+            }
+        }
+        // On the Duo it is in the column.
+        .navigationBarBackButtonHidden(nav.rail)
+    }
+}
+
+extension View {
+    /// The pages any tab can push.
+    func pages() -> some View {
+        navigationDestination(for: Page.self) { PageView(page: $0) }
+    }
+}
+
 struct SheetView: View {
     let sheet: Sheet
 
@@ -436,6 +521,15 @@ struct SheetView: View {
             switch sheet {
             case .newTrip: TripForm(trip: nil)
             case .editTrip(let trip): TripForm(trip: trip)
+            case .newStop(let trip, let day): PlaceSearchView(trip: trip, day: day)
+            case .newStopAt(let trip, let day, let place):
+                StopForm(trip: trip, day: day, stop: nil, draft: PlaceDraft(name: "", place: place))
+            case .here(let trip, let day, let place):
+                StopForm(trip: trip, day: day, stop: nil, draft: PlaceDraft(name: "", place: place), arriving: true)
+            case .editStop(let trip, let stop):
+                StopForm(trip: trip, day: stop.day, stop: stop, draft: PlaceDraft(name: stop.name, place: stop.place))
+            case .suggestions(let trip, let day): SuggestionsView(trip: trip, day: day)
+            case .photos(let trip, let day, let photo): PhotosView(trip: trip, day: day, first: photo)
             case .tips: TipsView()
             }
         }

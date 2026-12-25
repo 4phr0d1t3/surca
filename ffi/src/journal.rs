@@ -20,7 +20,7 @@ pub struct Journal {
 }
 
 pub(crate) struct State {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     pub(crate) texts: Texts,
     pub(crate) trips: Table<Trip>,
     pub(crate) days: Table<DayNote>,
@@ -120,8 +120,14 @@ impl Journal {
             c.0 += 1;
             c.1 += u32::from(stop.visited);
         }
+        let mut covers: HashMap<u32, &Photo> = HashMap::new();
         for (_, photo) in s.photos.live() {
-            count.entry(photo.trip.into()).or_default().2 += 1;
+            let trip = photo.trip.into();
+            count.entry(trip).or_default().2 += 1;
+            let cover = covers.entry(trip).or_insert(photo);
+            if photo.time < cover.time {
+                *cover = photo;
+            }
         }
         let mut trips: Vec<_> = s.trips.live().collect();
         trips.sort_unstable_by_key(|(i, t)| std::cmp::Reverse((t.first_day, *i)));
@@ -137,6 +143,7 @@ impl Journal {
                     stops,
                     visited,
                     photos,
+                    cover: covers.get(&index).map(|p| s.texts.get(p.local).to_owned()),
                 }
             })
             .collect()
@@ -382,7 +389,7 @@ impl Journal {
 }
 
 impl State {
-    fn open(dir: &Path) -> Result<Self> {
+    pub(crate) fn open(dir: &Path) -> Result<Self> {
         fs::create_dir_all(dir)?;
         Ok(Self {
             texts: Texts::open(dir.join("texts.sur"))?,

@@ -31,7 +31,7 @@ struct TipsView: View {
                         .background(Look.pink, in: Circle())
                     Text("Support Surca")
                         .font(.title2.bold())
-                    Text("Surca is made by one person, with care. No ads, no accounts, and your trips never leave your iPhone. If it helps you, a tip keeps it growing.")
+                    Text("Surca is made by one person, with care. No ads, no accounts, and your trips are kept only on your iPhone. If it helps you, a tip keeps it growing.")
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                 }

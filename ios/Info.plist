@@ -52,10 +52,10 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!-- The GPS, only when the user turns it on: "while using the app" is
-	     enough, since it starts with the app open. Both texts are translated
-	     in each InfoPlist.strings. -->
+	     enough, since it starts with the app open. This text and the ones below
+	     are translated in each InfoPlist.strings. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Surca records your route while you have the GPS on, to show it on your trip's map. It never leaves your iPhone.</string>
+	<string>Surca uses your location to record your route while you have the GPS on, and to mark the place where you are.</string>
 	<!-- To go on recording with the screen locked or another app open. -->
 	<key>UIBackgroundModes</key>
 	<array>
@@ -64,6 +64,33 @@
 	<!-- The lock in Settings. -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>Surca uses Face ID to keep your trips private.</string>
+	<!-- The photos of each day are linked from the library. -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Surca shows your photos in the days of your trips. It only links them: they are not copied or sent anywhere.</string>
+	<!-- With limited access the app says it itself, where it matters. -->
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
+	<!-- Backups: one file, .surca (DataView.swift). -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>io.github.4phr0d1t3.surca.backup</string>
+			<key>UTTypeDescription</key>
+			<string>Surca backup</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>surca</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<!-- Everything stays on the device; no encryption to declare. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

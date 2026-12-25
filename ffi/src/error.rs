@@ -19,6 +19,8 @@ pub enum JournalError {
     DaysInUse,
     /// Coordinates that are not on the map.
     InvalidPlace,
+    /// Not a Surca backup, or one from a newer version.
+    InvalidBackup,
 }
 
 impl std::fmt::Display for JournalError {
@@ -31,6 +33,7 @@ impl std::fmt::Display for JournalError {
             Self::OutsideTrip => f.write_str("the day is not in the trip"),
             Self::DaysInUse => f.write_str("the dates leave out days with something in them"),
             Self::InvalidPlace => f.write_str("the place is not on the map"),
+            Self::InvalidBackup => f.write_str("not a Surca backup"),
         }
     }
 }

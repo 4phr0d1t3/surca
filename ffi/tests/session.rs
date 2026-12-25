@@ -363,3 +363,123 @@ fn deleting_a_trip_leaves_the_others() {
     assert_eq!(new, 2);
     assert!(j.day(new, march(1)).unwrap().stops.is_empty());
 }
+
+#[test]
+fn a_whole_trip_from_afar() {
+    let folder = Folder::new("afar");
+    let j = folder.open();
+    let trip = j
+        .add_trip("Lejos".to_owned(), march(10), march(12))
+        .unwrap();
+    assert_eq!(j.trips()[0].cover, None);
+    for (day, name) in [(11, "Tres"), (10, "Uno"), (10, "Dos")] {
+        j.add_stop(trip, march(day), stop(name, at(17.0, -96.0)))
+            .unwrap();
+    }
+    let all = j.trip_stops(trip).unwrap();
+    let all: Vec<_> = all.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(all, ["Uno", "Dos", "Tres"]);
+    let line = |from: i64| {
+        (0..100)
+            .map(|i| {
+                #[allow(clippy::cast_precision_loss)]
+                let step = i as f64;
+                point(at(17.0 + step / 1000.0, -96.0), from + i * 60, MEXICO)
+            })
+            .collect::<Vec<_>>()
+    };
+    j.add_track(trip, line(MARCH_10 + 3600), true).unwrap();
+    j.add_track(trip, line(MARCH_10 + 90_000), true).unwrap();
+    let whole = j.trip_track(trip, 1000).unwrap();
+    let few = j.trip_track(trip, 20).unwrap();
+    assert_eq!(few.lines.len(), 2);
+    assert!(few.lines.iter().map(Vec::len).sum::<usize>() <= 24);
+    assert_eq!(few.lines[1].last(), whole.lines[1].last());
+    assert_eq!(few.meters.to_bits(), whole.meters.to_bits());
+    j.add_photos(
+        trip,
+        march(10),
+        vec![photo("second", 20, None), photo("first", 10, None)],
+    )
+    .unwrap();
+    assert_eq!(j.trips()[0].cover.as_deref(), Some("first"));
+}
+
+#[test]
+fn memories_of_other_years() {
+    let folder = Folder::new("memories");
+    let j = folder.open();
+    let day = |year, month, day| Day { year, month, day };
+    let new_year = j
+        .add_trip("Fin de año".to_owned(), day(2025, 12, 30), day(2026, 1, 2))
+        .unwrap();
+    // Only planned: nothing to remember.
+    j.add_stop(new_year, day(2025, 12, 30), stop("Plaza", at(1.0, 1.0)))
+        .unwrap();
+    let around = |d| {
+        let found = j.memories(d).unwrap();
+        found
+            .iter()
+            .map(|m| (m.trip, m.day, m.years))
+            .collect::<Vec<_>>()
+    };
+    assert!(around(day(2026, 12, 30)).is_empty());
+    for (y, m, d) in [(2025, 12, 31), (2026, 1, 1)] {
+        j.set_day_note(new_year, day(y, m, d), "Sí".to_owned())
+            .unwrap();
+    }
+    // The closest day, across the new year.
+    assert_eq!(around(day(2027, 1, 1)), [(0, day(2026, 1, 1), 1)]);
+    assert_eq!(around(day(2026, 12, 29)), [(0, day(2025, 12, 31), 1)]);
+    assert!(around(day(2026, 12, 20)).is_empty());
+    // While it happens it is not a memory yet.
+    assert!(around(day(2026, 1, 2)).is_empty());
+    let leap = j
+        .add_trip("Bisiesto".to_owned(), day(2024, 2, 29), day(2024, 2, 29))
+        .unwrap();
+    j.set_day_note(leap, day(2024, 2, 29), "Sí".to_owned())
+        .unwrap();
+    assert_eq!(around(day(2027, 2, 28)), [(leap, day(2024, 2, 29), 3)]);
+}
+
+#[test]
+fn backup_and_restore() {
+    let (from, to) = (Folder::new("backup"), Folder::new("restore"));
+    let j = from.open();
+    let trip = j
+        .add_trip("Oaxaca".to_owned(), march(10), march(12))
+        .unwrap();
+    j.add_stop(trip, march(10), stop("Mercado", at(17.0, -96.7)))
+        .unwrap();
+    j.add_track(trip, vec![point(at(17.0, -96.7), MARCH_10, MEXICO)], true)
+        .unwrap();
+    j.set_moment(Moment::Traveling, Some(trip)).unwrap();
+    j.set_recording(true).unwrap();
+    let data = j.backup().unwrap();
+
+    // Another iPhone, with a trip of its own and its track.
+    let k = to.open();
+    for name in ["Suyo", "Otro"] {
+        let t = k.add_trip(name.to_owned(), march(1), march(2)).unwrap();
+        k.add_track(t, vec![point(at(1.0, 1.0), MARCH_10, 0)], true)
+            .unwrap();
+    }
+    for bad in [
+        b"nothing".to_vec(),
+        data[..data.len() - 1].to_vec(),
+        surca_core::backup::pack(&[("trips.sur", b"broken".to_vec())]),
+        surca_core::backup::pack(&[("../trips.sur", Vec::new())]),
+    ] {
+        assert_eq!(k.restore(bad), Err(JournalError::InvalidBackup));
+        assert_eq!(k.trips().len(), 2);
+    }
+    k.restore(data).unwrap();
+    assert!(!to.0.join("track-1.sur").exists());
+    for k in [k, to.open()] {
+        assert_eq!(k.trips()[0].name, "Oaxaca");
+        assert_eq!(names(&k, trip, march(10)), ["Mercado"]);
+        assert_eq!(k.day_track(trip, march(10)).unwrap().lines.len(), 1);
+        assert_eq!(k.status().trip, Some(trip));
+        assert!(!k.status().recording);
+    }
+}

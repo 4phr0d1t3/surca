@@ -143,6 +143,16 @@ pub struct TripInfo {
     pub stops: u32,
     pub visited: u32,
     pub photos: u32,
+    /// `PHAsset.localIdentifier` of its first photo.
+    pub cover: Option<String>,
+}
+
+/// A day of a trip, around this date some years ago.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct Memory {
+    pub trip: u32,
+    pub day: Day,
+    pub years: u32,
 }
 
 /// A day of a trip's calendar.

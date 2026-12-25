@@ -4,9 +4,10 @@ import SwiftUI
 /// latest first.
 struct TripsView: View {
     @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: nav.path(.trips)) {
             List {
                 section("Ahead", store.upcoming)
                 section("Past", store.past)
@@ -21,6 +22,7 @@ struct TripsView: View {
             }
             .navigationTitle("Trips")
             .modifier(NewTripButton())
+            .pages()
         }
     }
 
@@ -28,40 +30,38 @@ struct TripsView: View {
     private func section(_ title: LocalizedStringKey, _ trips: [TripInfo]) -> some View {
         if !trips.isEmpty {
             Section(title) {
-                ForEach(trips, id: \.index) { TripButton(trip: $0) }
+                ForEach(trips, id: \.index) { trip in
+                    NavigationLink(value: Page.trip(trip.index)) { TripRow(trip: trip, detail: nil) }
+                }
             }
         }
     }
 }
 
-private struct TripButton: View {
-    @Environment(Nav.self) private var nav
-    let trip: TripInfo
-
-    var body: some View {
-        Button { nav.sheet = .editTrip(trip) } label: {
-            TripRow(trip: trip, detail: nil)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// A trip's name, its dates and what there is to say about when.
+/// A trip's first photo, its name, its dates and what there is to say about
+/// when.
 struct TripRow: View {
     let trip: TripInfo
     let detail: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: trip.name)
-                .font(.headline)
-            Text(verbatim: trip.dates)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if let detail {
-                Text(verbatim: detail)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.tint)
+        HStack(spacing: 12) {
+            if let cover = trip.cover {
+                PhotoThumb(id: cover)
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: trip.name)
+                    .font(.headline)
+                Text(verbatim: trip.dates)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.tint)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,6 +72,7 @@ struct TripRow: View {
 /// Adds a trip or changes one.
 struct TripForm: View {
     @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
     @Environment(\.dismiss) private var dismiss
     let trip: TripInfo?
 
@@ -130,7 +131,10 @@ struct TripForm: View {
         .modifier(ErrorAlert())
         .confirmationDialog("Delete this trip?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete trip", role: .destructive) {
-                if let trip { store.delete(trip) }
+                if let trip {
+                    nav.closeTrips()
+                    store.delete(trip)
+                }
                 dismiss()
             }
         } message: {

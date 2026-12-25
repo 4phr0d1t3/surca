@@ -2,7 +2,10 @@
 "CFBundleDisplayName" = "Surca";
 
 /* The GPS. */
-"NSLocationWhenInUseUsageDescription" = "Surca records your route while you have the GPS on, to show it on your trip's map. It never leaves your iPhone.";
+"NSLocationWhenInUseUsageDescription" = "Surca uses your location to record your route while you have the GPS on, and to mark the place where you are.";
 
 /* The lock in Settings. */
 "NSFaceIDUsageDescription" = "Surca uses Face ID to keep your trips private.";
+
+/* The photo library. */
+"NSPhotoLibraryUsageDescription" = "Surca shows your photos in the days of your trips. It only links them: they are not copied or sent anywhere.";

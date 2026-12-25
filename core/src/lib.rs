@@ -2,6 +2,7 @@
 //! how they are stored. No UI and no runtime dependencies, so it can be
 //! reused with any interface or platform.
 
+pub mod backup;
 pub mod day;
 pub mod photo;
 pub mod place;

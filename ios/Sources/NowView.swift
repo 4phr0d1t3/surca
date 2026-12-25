@@ -1,6 +1,5 @@
-import CoreLocation
-import MapKit
 import SwiftUI
+import UIKit
 
 extension Moment {
     static let all: [Moment] = [.planning, .traveling, .betweenTrips]
@@ -17,9 +16,10 @@ extension Moment {
 /// The main screen: what matters in the user's moment, which they choose.
 struct NowView: View {
     @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: nav.path(.now)) {
             List {
                 Section {
                     Picker(
@@ -46,6 +46,7 @@ struct NowView: View {
             }
             .navigationTitle("Now")
             .modifier(NewTripButton())
+            .pages()
         }
     }
 }
@@ -87,16 +88,15 @@ private struct StartSection: View {
 
 private struct PlanningSections: View {
     @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
 
     var body: some View {
         if let trip = store.next {
             Section("Next trip") {
-                Button { nav.sheet = .editTrip(trip) } label: {
+                NavigationLink(value: Page.trip(trip.index)) {
                     TripRow(trip: trip, detail: trip.firstDay.relative(to: store.today))
                 }
-                .buttonStyle(.plain)
             }
+            TripSections(trip: trip)
         } else {
             EmptySection(
                 title: "No trips ahead",
@@ -112,7 +112,9 @@ private struct TravelingSections: View {
     var body: some View {
         if let trip = store.traveled {
             Section {
-                TripRow(trip: trip, detail: today(of: trip))
+                NavigationLink(value: Page.trip(trip.index)) {
+                    TripRow(trip: trip, detail: today(of: trip))
+                }
                 if trip.lastDay.isBefore(store.today) {
                     Button {
                         store.setMoment(.betweenTrips)
@@ -121,7 +123,11 @@ private struct TravelingSections: View {
                     }
                 }
             }
-            RecordingSection()
+            if trip.contains(store.today) {
+                TodaySections(trip: trip)
+            } else {
+                RecordingSection(track: nil)
+            }
         } else {
             EmptySection(
                 title: "No trip today",
@@ -137,15 +143,108 @@ private struct TravelingSections: View {
                 ? String(localized: "The trip is over")
                 : trip.firstDay.relative(to: store.today)
         }
-        let day = store.today.days(since: trip.firstDay) + 1
-        let days = trip.lastDay.days(since: trip.firstDay) + 1
-        return String(localized: "Day \(day) of \(days)")
+        return String(localized: "Day \(trip.number(of: store.today)) of \(trip.length)")
+    }
+}
+
+/// Today in the trip: where to go next, the GPS, what to write and the
+/// photos.
+private struct TodaySections: View {
+    @Environment(Store.self) private var store
+    let trip: TripInfo
+
+    var body: some View {
+        let page = store.page(trip.index, store.today)
+        NextStopSection(trip: trip, stops: page.stops)
+        RecordingSection(track: store.track(trip.index, store.today))
+        NoteSection(trip: trip.index, day: store.today, note: page.note)
+            .id(store.today)
+        PhotosSection(trip: trip, day: store.today, photos: page.photos)
+    }
+}
+
+/// The first place of today not visited yet, and marking the one where the
+/// user is.
+private struct NextStopSection: View {
+    @Environment(Store.self) private var store
+    @Environment(Nav.self) private var nav
+    let trip: TripInfo
+    let stops: [StopInfo]
+    @State private var locator = Locator()
+    @State private var locating = false
+    @State private var lost = false
+
+    var body: some View {
+        Section("Today") {
+            if let i = stops.firstIndex(where: { !$0.visited }) {
+                let stop = stops[i]
+                let legs = i > 0 ? LegKey.all([stops[i - 1], stop]) : []
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Next place")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: stop.name)
+                        .font(.title3.weight(.semibold))
+                    if let planned = stop.planned {
+                        Label {
+                            Text(verbatim: planned.time)
+                        } icon: {
+                            Image(systemName: "clock")
+                        }
+                        .font(.subheadline)
+                    }
+                    if let key = legs.first {
+                        Label {
+                            Text(verbatim: store.routes.leg(key).text)
+                        } icon: {
+                            Image(systemName: stop.transport.icon)
+                        }
+                        .font(.subheadline)
+                    }
+                    if !stop.note.isEmpty { Text(verbatim: stop.note).font(.subheadline) }
+                }
+                .task(id: legs) { await store.routes.load(legs) }
+                Button { stop.openDirections() } label: {
+                    Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond")
+                }
+                Button { store.setVisited(stop, true) } label: {
+                    Label("I'm here", systemImage: "checkmark.circle")
+                }
+                .tint(.green)
+            }
+            NavigationLink(value: Page.day(trip.index, store.today)) {
+                Label("All of today", systemImage: "list.bullet")
+            }
+            Button { mark() } label: {
+                Label("Mark where I am", systemImage: "mappin.and.ellipse")
+            }
+            .disabled(locating)
+            .alert("Surca can't see your location", isPresented: $lost) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Allow it in the iPhone's Settings, or add the place by its name.")
+            }
+        }
+    }
+
+    private func mark() {
+        locating = true
+        Task {
+            if let place = await locator.find() {
+                nav.sheet = .here(trip, store.today, place)
+            } else {
+                lost = true
+            }
+            locating = false
+        }
     }
 }
 
 /// The GPS and what it recorded today.
 private struct RecordingSection: View {
     @Environment(Store.self) private var store
+    /// Nil on a day out of the trip.
+    let track: DayTrack?
     @Environment(\.openURL) private var openURL
     /// The battery warning, only the first time.
     @AppStorage("batteryWarned") private var warned = false
@@ -189,13 +288,13 @@ private struct RecordingSection: View {
             } message: {
                 Text("Surca needs your precise location, while using the app, to record your route.")
             }
-            if !store.todayTrack.lines.isEmpty {
+            if let track, !track.lines.isEmpty {
                 LabeledContent {
-                    Text(distance)
+                    Text(verbatim: track.meters.asDistance)
                 } label: {
                     Label("Today", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                 }
-                TrackMap(track: store.todayTrack)
+                StopsMap(stops: [], plan: [], track: track)
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())
             }
@@ -209,41 +308,25 @@ private struct RecordingSection: View {
     private var problemTitle: LocalizedStringKey {
         store.recorder.problem == .approximate ? "Your location is not precise" : "Surca can't see your location"
     }
-
-    /// In the iPhone's units.
-    private var distance: String {
-        Measurement(value: store.todayTrack.meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
 }
 
-/// What was recorded, one continuous line per recording.
-struct TrackMap: View {
-    @Environment(Store.self) private var store
-    let track: DayTrack
-
-    var body: some View {
-        Map {
-            ForEach(track.lines.indices, id: \.self) { i in
-                MapPolyline(coordinates: track.lines[i].map(\.place.location))
-                    .stroke(store.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-            }
-            UserAnnotation()
-        }
-    }
-}
-
-extension Coordinate {
-    var location: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-}
-
+/// Days of past trips around this date, and the last trips.
 private struct BetweenSections: View {
     @Environment(Store.self) private var store
-    @Environment(Nav.self) private var nav
 
     var body: some View {
+        let memories = store.memories
+        if !memories.isEmpty {
+            Section("Around this day") {
+                ForEach(memories, id: \.trip) { memory in
+                    if let trip = store.trip(memory.trip) {
+                        NavigationLink(value: Page.relive(memory.trip, memory.day)) {
+                            MemoryRow(trip: trip, memory: memory)
+                        }
+                    }
+                }
+            }
+        }
         if store.past.isEmpty {
             EmptySection(
                 title: "No memories yet",
@@ -252,13 +335,44 @@ private struct BetweenSections: View {
         } else {
             Section("Your last trips") {
                 ForEach(store.past.prefix(5), id: \.index) { trip in
-                    Button { nav.sheet = .editTrip(trip) } label: {
+                    NavigationLink(value: Page.trip(trip.index)) {
                         TripRow(trip: trip, detail: trip.lastDay.relative(to: store.today))
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
+    }
+}
+
+/// A day of another year: "2 years ago", its photo and its trip.
+private struct MemoryRow: View {
+    @Environment(Store.self) private var store
+    let trip: TripInfo
+    let memory: Memory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let photo = store.page(trip.index, memory.day).photos.first {
+                PhotoThumb(id: photo.localId)
+                    .frame(height: 180)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            Text(verbatim: ago)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.tint)
+            Text(verbatim: trip.name)
+                .font(.headline)
+            Text(verbatim: memory.day.long)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// "1 year ago", in the iPhone's language.
+    private var ago: String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.formattingContext = .beginningOfSentence
+        return formatter.localizedString(from: DateComponents(year: -Int(memory.years)))
     }
 }
 

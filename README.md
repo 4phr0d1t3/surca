@@ -4,7 +4,7 @@ An iPhone app to plan each day of a trip, record it and relive it later: places,
 
 *Surcar* is Spanish for traveling across the sea or the sky. It comes from *surco*, the mark left behind.
 
-In development: the data and the logic are done, and the app is taking shape.
+In development: version 1.0 is being tested before the App Store. [Privacy policy](PRIVACY.md).
 
 ## How it is built
 
