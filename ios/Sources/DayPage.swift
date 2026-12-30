@@ -103,7 +103,7 @@ struct DayPageView: View {
         Section {
             ForEach(Array(page.stops.enumerated()), id: \.element.index) { i, stop in
                 StopRow(
-                    trip: trip, stop: stop, number: i + 1,
+                    trip: trip, stop: stop, number: i + 1, last: i + 1 == page.stops.count,
                     leg: i > 0 ? store.routes.leg(legs[i - 1]) : nil)
             }
             .onMove { from, to in
@@ -145,6 +145,8 @@ struct StopRow: View {
     let trip: TripInfo
     let stop: StopInfo
     let number: Int
+    /// The last one of the day: it can't go down.
+    let last: Bool
     /// Nil for the first one of the day.
     let leg: Leg?
     @State private var deleting = false
@@ -158,7 +160,7 @@ struct StopRow: View {
                 Button { store.setVisited(stop, !stop.visited) } label: {
                     Image(systemName: stop.visited ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
-                        .foregroundStyle(stop.visited ? Color.green : Color.secondary)
+                        .foregroundStyle(stop.visited ? Look.green : Color.secondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -169,9 +171,16 @@ struct StopRow: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Delete", systemImage: "trash") { deleting = true }
-                .tint(.red)
+                .tint(Look.red)
             Button("Directions", systemImage: "arrow.triangle.turn.up.right.diamond") { stop.openDirections() }
                 .tint(.blue)
+        }
+        // The same as dragging it, without dragging.
+        .contextMenu {
+            Button("Move up", systemImage: "arrow.up") { store.move(stop, to: number - 2) }
+                .disabled(number == 1)
+            Button("Move down", systemImage: "arrow.down") { store.move(stop, to: number) }
+                .disabled(last)
         }
         .confirmationDialog("Delete this place?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete place", role: .destructive) { store.delete(stop) }
@@ -185,9 +194,9 @@ struct StopRow: View {
             Text(verbatim: "\(number)")
                 .font(.subheadline.weight(.bold))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(stop.visited ? Look.green.ink : store.accent.ink)
                 .frame(width: 28, height: 28)
-                .background(stop.visited ? Color.green : store.accent, in: Circle())
+                .background(stop.visited ? Look.green : store.accent, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: stop.name)
                     .font(.body.weight(.medium))

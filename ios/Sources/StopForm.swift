@@ -27,6 +27,9 @@ struct StopForm: View {
     @State private var arrivalKnown: Bool
     @State private var arrival: Date
     @State private var deleting = false
+    @State private var asking = false
+    /// What the form had when it opened.
+    @State private var opened: [AnyHashable]?
 
     /// `arriving`: the user is there now.
     init(trip: TripInfo, day: Day, stop: StopInfo?, draft: PlaceDraft, arriving: Bool = false) {
@@ -44,6 +47,12 @@ struct StopForm: View {
         _arrival = State(initialValue: Date(minute: stop?.arrived ?? stop?.planned ?? Date.now.minute))
     }
 
+    private var written: [AnyHashable] {
+        let what: [AnyHashable] = [name, note, day, transport]
+        let when: [AnyHashable] = [timed, time, visited, arrivalKnown, arrival]
+        return what + when
+    }
+    private var changed: Bool { opened != nil && opened != written }
     private var ready: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -75,17 +84,17 @@ struct StopForm: View {
                         Label(mode.title, systemImage: mode.icon).tag(mode)
                     }
                 }
-                Toggle("Planned time", isOn: $timed.animation())
+                Toggle("Planned time", isOn: $timed.animation(Motion.calm(.default)))
                     .tint(store.accent)
                 if timed {
                     DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                 }
             }
             Section {
-                Toggle("Visited", isOn: $visited.animation())
-                    .tint(.green)
+                Toggle("Visited", isOn: $visited.animation(Motion.calm(.default)))
+                    .tint(Look.green)
                 if visited {
-                    Toggle("Arrival time", isOn: $arrivalKnown.animation())
+                    Toggle("Arrival time", isOn: $arrivalKnown.animation(Motion.calm(.default)))
                         .tint(store.accent)
                     if arrivalKnown {
                         DatePicker("Arrived at", selection: $arrival, displayedComponents: .hourAndMinute)
@@ -104,17 +113,24 @@ struct StopForm: View {
         }
         .task {
             guard name.isEmpty, let found = await draft.place.name(), name.isEmpty else { return }
+            // Found by the app, not written by the user.
+            let untouched = !changed
             name = found
+            if untouched { opened = written }
         }
+        .onAppear { if opened == nil { opened = written } }
+        .keepsChanges(changed, asking: $asking) { dismiss() }
         .navigationTitle(stop == nil ? "New place" : "Edit place")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    if changed { asking = true } else { dismiss() }
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { save() }
-                    .tint(.green)
+                    .tint(Look.green)
                     .disabled(!ready)
             }
         }

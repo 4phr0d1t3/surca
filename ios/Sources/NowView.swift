@@ -210,7 +210,7 @@ private struct NextStopSection: View {
                 Button { store.setVisited(stop, true) } label: {
                     Label("I'm here", systemImage: "checkmark.circle")
                 }
-                .tint(.green)
+                .tint(Look.green)
             }
             NavigationLink(value: Page.day(trip.index, store.today)) {
                 Label("All of today", systemImage: "list.bullet")

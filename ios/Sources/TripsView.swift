@@ -80,6 +80,9 @@ struct TripForm: View {
     @State private var first: Date
     @State private var last: Date
     @State private var deleting = false
+    @State private var asking = false
+    /// What the form had when it opened.
+    @State private var opened: [AnyHashable]?
     @FocusState private var naming: Bool
 
     init(trip: TripInfo?) {
@@ -89,6 +92,8 @@ struct TripForm: View {
         _last = State(initialValue: trip?.lastDay.date ?? Day.today.date)
     }
 
+    private var written: [AnyHashable] { [name, first, last] }
+    private var changed: Bool { opened != nil && opened != written }
     private var ready: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -112,18 +117,24 @@ struct TripForm: View {
         .onChange(of: first) { old, new in
             if new > last { last = new.addingTimeInterval(max(0, last.timeIntervalSince(old))) }
         }
-        .onAppear { naming = trip == nil }
+        .onAppear {
+            naming = trip == nil
+            if opened == nil { opened = written }
+        }
+        .keepsChanges(changed, asking: $asking) { dismiss() }
         .navigationTitle(trip == nil ? "New trip" : "Edit trip")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    if changed { asking = true } else { dismiss() }
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     if store.save(trip, name: name, first: Day(first), last: Day(last)) { dismiss() }
                 }
-                .tint(.green)
+                .tint(Look.green)
                 .disabled(!ready)
             }
         }

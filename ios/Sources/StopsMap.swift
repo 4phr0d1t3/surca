@@ -51,7 +51,7 @@ struct StopsMap: View {
                         monogram: Text(verbatim: "\(pin.number)"),
                         coordinate: pin.stop.place.location
                     )
-                    .tint(pin.stop.visited ? Color.green : store.accent)
+                    .tint(pin.stop.visited ? Look.green : store.accent)
                 }
                 UserAnnotation()
             }

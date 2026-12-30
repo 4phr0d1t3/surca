@@ -22,6 +22,7 @@ App de viajes para iPhone: planear la ruta de cada día, registrar lo vivido (lu
 - Fase 1 (datos en Rust): lista, con pruebas, `clippy` y benchmarks.
 - Fase 2 (base de la app): en TestFlight desde el 24 de diciembre de 2026. Los secretos, la firma y la subida funcionan. Falta la prueba del GPS (que siga con la pantalla bloqueada y cuánta pila gasta).
 - Fases 3, 4 y 5 (planear, registrar, revivir) y el respaldo: escritas. Lo de Rust pasa sus pruebas; el Swift nuevo **aún no se ha compilado** en Xcode ni probado en un iPhone (aquí solo se revisó la sintaxis, los nombres del puente y las traducciones).
+- Desplegado a TestFlight el 30 de diciembre de 2026, a petición del usuario: colores legibles en modo claro, Reducir movimiento, formularios que no se cierran por accidente, calendario con iconos más grandes y VoiceOver, y "Subir" y "Bajar" en los lugares. Falta verlo en el iPhone.
 - Falta de la fase 6: crear en App Store Connect las 4 propinas, tomar las capturas y pegar los textos de `appstore.md`.
 - Ya están el Bundle ID, el perfil "Surca App Store" y la app en App Store Connect. Los secretos del repo son los mismos 4 de Sentei, con el perfil de Surca.
 - El repo es público: en uno privado los minutos de macOS cuentan 10 veces.
@@ -95,7 +96,7 @@ Viaje (nombre, fechas)
   - `Recorder`: el GPS (`CLLocationManager`). Junta los puntos y los guarda cada minuto, al apagarlo y al salir de la app. No usa la pausa automática de iOS: en segundo plano no volvería solo. Si la app se cerró con el GPS encendido, sigue al abrirla, en otra línea.
   - `Root`: pestañas (Ahora, Viajes, Ajustes), `Nav` y el riel del Duo, los de Sentei. `Page` son las páginas que cualquier pestaña puede abrir (`.pages()`), y `Sheet`, las hojas. **+** agrega un viaje o, en un día, un lugar; en un viaje es el lápiz. En el riel, atrás va ahí y se esconde el de Apple.
   - `NowView`: la pantalla principal, con el selector de momento arriba. Planeando: próximo viaje, su mapa y su calendario. De viaje: siguiente lugar, "Ya llegué", "Marcar donde estoy", GPS, diario y fotos de hoy. Entre viajes: recuerdos y últimos viajes. `TripsView`: los viajes y su formulario. `Dates`: `Day` a `Date` y textos de fechas (siempre calendario gregoriano).
-  - `TripPage`: un viaje: mapa, calendario (semanas como en el iPhone, con marcas de lugares, fotos y nota) y lista de días. `DayPage`: un día: `DaySwitcher` (flechas), mapa (tocarlo agrega un lugar), lugares en orden (se arrastran), cómo llegar a cada uno, diario (`NoteSection`, se guarda solo) y fotos.
+  - `TripPage`: un viaje: mapa, calendario (semanas como en el iPhone, con marcas de lugares, fotos y nota) y lista de días. `DayPage`: un día: `DaySwitcher` (flechas), mapa (tocarlo agrega un lugar), lugares en orden (se arrastran, o "Subir" y "Bajar" al mantener presionado), cómo llegar a cada uno, diario (`NoteSection`, se guarda solo) y fotos.
   - `StopForm`: el formulario de un lugar, la búsqueda (`PlaceSearch`, con su propio campo: el buscador del sistema en el Duo abre un panel) y `Locator` (la ubicación una vez, sin el GPS encendido). `Routes`: transportes, tramos y distancias. `StopsMap`: el mapa con números, plan punteado y recorrido continuo.
   - `Library`: la galería: permiso, fotos enlazadas, candidatas de un día e identificadores de iCloud (`Store.checkPhotos`, al abrir un viaje). Nunca buscar fotos sin permiso: iOS lo pediría en ese momento. `PhotosViews`: cuadrícula, sugeridas, elegir y ver en grande.
   - `ReliveView`: el viaje vivido, día por día. `DataView`: respaldo (`.surca`, declarado en `Info.plist`).
@@ -109,6 +110,9 @@ Viaje (nombre, fechas)
 - **Fechas**: `timestamp` en UTC más la diferencia horaria del lugar: un viaje cruza zonas horarias y cada cosa debe quedarse en su día local.
 - **Formato del archivo**: los campos nuevos van en bytes reservados, con 0 como default; cambiar el layout implica subir `VERSION` y escribir una migración.
 - **Diseño**: componentes nativos, colores del sistema, modo oscuro y Duo, como Tally. Guardar en verde, eliminar en rojo con confirmación; el color de la app es solo para elegir y navegar.
+- **Legibilidad** (30 de diciembre de 2026, lo pidió el usuario): para textos, montos y botones, `Look.green` y `Look.red` en vez de los del sistema: más oscuros en modo claro (4.5:1 o más sobre blanco), los del sistema en modo oscuro. Sobre un color, `color.ink`: blanco o negro, el que se lea; el azul del sistema se queda con blanco. Con VoiceOver, un color se dice con `color.spoken`.
+- **Reducir movimiento**: `animate` en vez de `withAnimation`, y `Motion.calm` en `.animation(_:value:)`.
+- **Formularios**: con algo sin guardar, deslizar la hoja no la cierra y Cancelar pregunta antes (`keepsChanges`).
 - **Calidad**: `cargo fmt` y `cargo clippy --all-targets -- -W clippy::pedantic` sin warnings. Antes de entregar, `cargo build --release` y `cargo test`.
 
 ## Comandos

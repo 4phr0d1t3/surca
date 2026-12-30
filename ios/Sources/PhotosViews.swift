@@ -145,7 +145,7 @@ struct SuggestionsView: View {
                     let list = (found ?? []).filter { chosen.contains($0.localId) }
                     if store.addPhotos(list, trip: trip.index, day: day) { dismiss() }
                 }
-                .tint(.green)
+                .tint(Look.green)
                 .disabled(chosen.isEmpty)
             }
         }
@@ -171,7 +171,7 @@ struct SuggestionsView: View {
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                         .font(.title3)
-                        .foregroundStyle(.white, on ? store.accent : Color.clear)
+                        .foregroundStyle(on ? store.accent.ink : Color.white, on ? store.accent : Color.clear)
                         .shadow(radius: 2)
                         .padding(6)
                 }
@@ -201,6 +201,7 @@ struct LibraryAccess: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(store.accent.ink)
         }
     }
 }
