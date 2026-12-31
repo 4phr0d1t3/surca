@@ -127,15 +127,6 @@ struct TripCalendar: View {
         .padding(.vertical, 4)
     }
 
-    /// What its symbols say, in words: "Places: 3, Photos: 2, Journal".
-    private func has(_ summary: DaySummary) -> String {
-        var parts: [String] = []
-        if summary.stops > 0 { parts.append(String(localized: "Places") + ": \(summary.stops)") }
-        if summary.photos > 0 { parts.append(String(localized: "Photos") + ": \(summary.photos)") }
-        if summary.hasNote { parts.append(String(localized: "Journal")) }
-        return parts.joined(separator: ", ")
-    }
-
     private func cell(_ summary: DaySummary) -> some View {
         let today = summary.day == store.today
         let full = summary.stops > 0 || summary.photos > 0 || summary.hasNote
@@ -148,20 +139,17 @@ struct TripCalendar: View {
                 if summary.photos > 0 { Image(systemName: "photo") }
                 if summary.hasNote { Image(systemName: "text.alignleft") }
             }
-            .font(.caption2.weight(.semibold))
-            .frame(minHeight: 14)
-            // Three of them have to fit in a seventh of the width.
-            .dynamicTypeSize(...DynamicTypeSize.large)
+            .font(.system(size: 9, weight: .semibold))
+            .frame(height: 10)
         }
-        .foregroundStyle(today ? store.accent.ink : Color.primary)
-        .frame(maxWidth: .infinity, minHeight: 52)
+        .foregroundStyle(today ? Color.white : Color.primary)
+        .frame(maxWidth: .infinity, minHeight: 48)
         .background(
             today ? store.accent : full ? store.accent.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
             in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: summary.day.long))
-        .accessibilityValue(Text(verbatim: has(summary)))
         .accessibilityAddTraits(.isButton)
     }
 }
